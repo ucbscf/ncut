@@ -17,6 +17,7 @@ static char nummsg[] = "Error: numbers must be greater than zero.\n";
 static char *argv0;
 
 static struct ITEM *getitem (char *str, int type, char *sepnow);
+static char *listarg (char **argv, int *i);
 
 int
 main (int argc, char **argv)
@@ -113,13 +114,11 @@ main (int argc, char **argv)
 		  while (lineitem->next != NULL)
 		    lineitem = lineitem->next;
 		  lineitem->next =
-		    getitem (argv[i][2] ==
-			     0 ? argv[++i] : argv[i] + 2, LIN, (char *) NULL);
+		    getitem (listarg (argv, &i), LIN, (char *) NULL);
 		}
 	      else		/* set up linked list */
 		linenow->itemhead =
-		  getitem (argv[i][2] ==
-			   0 ? argv[++i] : argv[i] + 2, LIN, (char *) NULL);
+		  getitem (listarg (argv, &i), LIN, (char *) NULL);
 	    }
 
 	  else if (argv[i][1] == 'c' || argv[i][1] == 'f')
@@ -131,13 +130,11 @@ main (int argc, char **argv)
 		  while (colitem->next != NULL)
 		    colitem = colitem->next;
 		  colitem = colitem->next =
-		    getitem (argv[i][2] ==
-			     0 ? argv[++i] : argv[i] + 2, type, sepnow);
+		    getitem (listarg (argv, &i), type, sepnow);
 		}
 	      else
 		colitem = linenow->head =
-		  getitem (argv[i][2] ==
-			   0 ? argv[++i] : argv[i] + 2, type, sepnow);
+		  getitem (listarg (argv, &i), type, sepnow);
 	      colitem->type = type;
 	      colitem->sep = sepnow;
 	    }
@@ -387,6 +384,21 @@ main (int argc, char **argv)
       fclose (fp);
     }				/* end of i (nfiles) loop */
   exit (0);
+}
+
+/* return the list given with option argv[*i], or in the argument after it */
+static char *
+listarg (char **argv, int *i)
+{
+  char *opt = argv[*i];
+  char *list = opt[2] ? opt + 2 : argv[++*i];
+
+  if (list == NULL || *list == 0)
+    {
+      fprintf (stderr, "(%s)Error: -%c requires a list.\n", argv0, opt[1]);
+      exit (1);
+    }
+  return (list);
 }
 
 static struct ITEM *
