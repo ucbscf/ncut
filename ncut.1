@@ -63,12 +63,8 @@ When given with the \fB\-t\fR option, pass through lines which do not
 contain the input field separator to standard output unchanged. (Note:
 to reproduce the behavior of the UNIX command cut, use ncut -p -t )
 .IP \fB\-b\fInum\fR\fR
-specifies a buffer size to hold the lines processed by \fBncut\fR.  By
-default, \fBncut\fR starts with a buffer of 2048 bytes, and 
-reallocates memory for longer lines through a doubling strategy.
-If you know the maximum size of the lines to be processed by \fBncut\fR,
-it may be more efficient to specify this size through this option than
-to let the program deal with it dynamically.
+accepted for compatibility but ignored; the line buffer is sized
+automatically.
 .SH EXAMPLES
 .LP
 Print out the first and third fields from the first 10 lines

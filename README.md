@@ -44,7 +44,7 @@ OPTIONS
  **−t***c*          | Redefine the input field separator to be *c*. When given alone, the **−t** option sets the input field separator to be a tab.
  **−T**             | When an input field separator is given with the -t option, by default **ncut** will not print the field separator along with the selected text. The -T option tells **ncut** to include the field separator in the output.
  **−p**             | When given with the **−t** option, pass through lines which do not contain the input field separator to standard output unchanged. (Note: to reproduce the behavior of the UNIX command cut, use ncut -p -t )   |
- **−b***num*        | specifies a buffer size to hold the lines processed by **ncut**. By default, **ncut** starts with a buffer of 2048 bytes, and reallocates memory for longer lines through a doubling strategy. If you know the maximum size of the lines to be processed by **ncut**, it may be more efficient to specify this size through this option than to let the program deal with it dynamically.       |
+ **−b***num*        | accepted for compatibility but ignored; the line buffer is sized automatically. |
 
 EXAMPLES
 --------

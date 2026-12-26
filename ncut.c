@@ -1,8 +1,11 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <ctype.h>
 #include <limits.h>
 #include <string.h>
+#include <sys/types.h>
 
 #include "lf.h"
 
@@ -22,21 +25,21 @@ static char *listarg (char **argv, int *i);
 int
 main (int argc, char **argv)
 {
-  int i, j, k, l, nf, type, nfiles, tflag = 0, Tflag = 0,
+  int i, j, k, nf, type, nfiles, tflag = 0, Tflag = 0,
     pflag = 0, pass, inc, inc_all, strt;
-  int bufsize;
+  size_t bufsize = 0;
+  ssize_t l;
   struct LINE *linehead = NULL, *linenow = NULL;
   struct ITEM *lineitem, *colitem;
   int *argind;
   char valid;
   char *sepnow = " ";
   char fsep = '\t';
-  char *buf;
+  char *buf = NULL;
   FILE *fp;
 
   argv0 = argv[0];
   i = inc_all = 1;
-  bufsize = 2048;
   nfiles = 0;
   if ((argind = malloc ((argc + 1) * sizeof (*argind))) == NULL)
     {
@@ -57,8 +60,8 @@ main (int argc, char **argv)
 	argind[nfiles++] = -1;
       else if (argv[i][1] == 's')	/* output separator */
 	sepnow = argv[i] + 2;
-      else if (argv[i][1] == 'b')	/* buffer size */
-	bufsize = atoi (argv[i] + 2);
+      else if (argv[i][1] == 'b')	/* buffer size: accepted but ignored */
+	;
       else if (argv[i][1] == 't')
 	{			/* input separator (defaults to tab) */
 	  tflag = 1;
@@ -177,12 +180,6 @@ main (int argc, char **argv)
     }
 #endif
 
-  if ((buf = (char *) malloc ((unsigned) bufsize)) == NULL)
-    {
-      fprintf (stderr, "(%s)%s", argv[0], memmsg);
-      exit (1);
-    }
-
   linenow = linehead;		/* check for valid requests */
   while (linenow != NULL)
     {
@@ -240,20 +237,12 @@ main (int argc, char **argv)
 	    }
 	  else
 	    inc = inc_all;
-	  while (fgets (buf, bufsize, fp) != NULL)
+	  while ((l = getline (&buf, &bufsize, fp)) > 0)
 	    {
-	      while (strlen (buf) == bufsize - 1 && buf[bufsize - 2] != '\n')
-		{
-		  if ((buf = realloc (buf, 2 * bufsize)) == NULL)
-		    {
-		      fprintf (stderr, "(%s)%s", argv0, memmsg);
-		      exit (1);
-		    }
-		  /* read in the rest of the line over the null, and fill up buf for the while */
-		  if (fgets (buf + bufsize - 1, bufsize + 1, fp) == NULL)
-		    continue;
-		  bufsize *= 2;
-		}
+	      /* make sure every line ends in a newline, overwriting the null
+		 if necessary; buf is not used as a string after this */
+	      if (buf[l - 1] != '\n')
+		buf[l++] = '\n';
 	      pass = 0;
 	      k++;
 	      /* check to see if the line should be processed - either no line 
@@ -264,11 +253,9 @@ main (int argc, char **argv)
 		   && !((k - strt) % inc)))
 		{
 		  colitem = linenow->head;
-		  l = strlen (buf);
 		  if (colitem == NULL)
 		    {		/* with no colitem, print everything */
-		      buf[l - 1] = 0;
-		      printf ("%s", buf);
+		      fwrite (buf, 1, l - 1, stdout);
 		    }
 		  while (colitem != NULL)
 		    {
@@ -300,8 +287,7 @@ main (int argc, char **argv)
 				      break;
 				  if (j >= l)
 				    {
-				      buf[l - 1] = 0;
-				      printf ("%s", buf);
+				      fwrite (buf, 1, l - 1, stdout);
 				      pass = 1;
 				    }
 				}
@@ -330,11 +316,11 @@ main (int argc, char **argv)
 			    }
 			  else
 			    {	/* default - fields sep. by white space */
-			      for (j = 0; isspace ((unsigned char) buf[j]) && j < l; j++);
+			      for (j = 0; j < l && isspace ((unsigned char) buf[j]); j++);
 			      while (nf < colitem->start && j < l)
 				{
 				  while (!isspace ((unsigned char) buf[j++]));
-				  for (; isspace ((unsigned char) buf[j]) && j < l; j++);
+				  for (; j < l && isspace ((unsigned char) buf[j]); j++);
 				  nf++;
 				}
 			      while (nf <= colitem->finish && j < l)
@@ -345,7 +331,7 @@ main (int argc, char **argv)
 				    if ((nf < colitem->finish
 					 && j < l - 1) || colitem->next)
 				      printf ("%s", colitem->sep);
-				  while (isspace ((unsigned char) buf[j]))
+				  while (j < l && isspace ((unsigned char) buf[j]))
 				    j++;
 				  nf++;
 				}
