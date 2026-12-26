@@ -1,0 +1,99 @@
+# Build binaries and publish a GitHub release when a version tag is pushed.
+#
+# To release: set VERSION in ncut.c, commit and push, write the release notes
+# in a file, then
+#   git tag -a --cleanup=whitespace -F notes.md v1.3
+#   git push origin v1.3
+# (Without --cleanup=whitespace, git drops lines starting with "#".)
+#
+# Running this workflow by hand builds and tests the binaries without
+# publishing anything.
+
+name: Release
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: check tag
+      run: |
+        # checkout can replace an annotated tag with the commit it points to
+        git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+        version=$(sed -n 's/^#define VERSION "\(.*\)"$/\1/p' ncut.c)
+        if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+          echo "::error::tag $GITHUB_REF_NAME does not match VERSION $version in ncut.c"
+          exit 1
+        fi
+        if [ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" != tag ]; then
+          echo "::error::tag $GITHUB_REF_NAME has no release notes; use git tag -a"
+          exit 1
+        fi
+
+  build:
+    needs: check
+    if: ${{ !cancelled() && needs.check.result != 'failure' }}
+    strategy:
+      matrix:
+        include:
+        - name: linux
+          os: ubuntu-latest
+          cflags: -O
+          ldflags: -static
+        - name: darwin
+          os: macos-latest
+          cflags: -O -arch arm64 -arch x86_64
+          ldflags: -arch arm64 -arch x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+    - uses: actions/checkout@v7
+    - name: build
+      run: |
+        make CFLAGS="${{ matrix.cflags }}" LDFLAGS="${{ matrix.ldflags }}"
+        strip ncut
+        file ncut
+    - name: test
+      run: tests/run.sh ./ncut
+    - name: test x86_64 half
+      if: matrix.name == 'darwin'
+      run: |
+        lipo ncut -thin x86_64 -output ncut-x86_64
+        tests/run.sh ./ncut-x86_64
+    - name: zip
+      run: zip ncut-${{ matrix.name }}.zip ncut
+    - uses: actions/upload-artifact@v7
+      with:
+        name: ncut-${{ matrix.name }}
+        path: ncut-${{ matrix.name }}.zip
+        if-no-files-found: error
+
+  release:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' && github.ref_type == 'tag' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/download-artifact@v8
+      with:
+        path: dist
+        merge-multiple: true
+    - name: publish
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+        gh release create "$GITHUB_REF_NAME" dist/*.zip --verify-tag \
+          --title "$GITHUB_REF_NAME" --notes-from-tag

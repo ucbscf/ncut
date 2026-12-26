@@ -6,6 +6,10 @@ dir=$(mktemp -d) || exit 1
 trap 'rm -rf "$dir"' EXIT
 fail=0
 
+# macOS has no timeout command
+command -v timeout > /dev/null ||
+  timeout () { perl -e 'alarm shift; exec @ARGV or exit 127' "$@"; }
+
 # check NAME EXPECTED COMMAND...   (EXPECTED is a printf format)
 check () {
   name=$1
