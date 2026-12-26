@@ -4,10 +4,6 @@
 #include <limits.h>
 #include <string.h>
 
-#ifdef __gnu_linux__
-#    include <values.h>
-#endif
-
 #include "lf.h"
 
 #define COLUMN  1
@@ -19,6 +15,8 @@ static char valmsg[] =
   "Error: starting value must be less than finish value.\n";
 static char nummsg[] = "Error: numbers must be greater than zero.\n";
 static char *argv0;
+
+static struct ITEM *getitem (char *str, int type, char *sepnow);
 
 int
 main (int argc, char **argv)
@@ -33,7 +31,6 @@ main (int argc, char **argv)
   char *sepnow = " ";
   char fsep = '\t';
   char *buf;
-  struct ITEM *getitem ();
   FILE *fp;
 
   argv0 = argv[0];
@@ -392,7 +389,7 @@ main (int argc, char **argv)
   exit (0);
 }
 
-struct ITEM *
+static struct ITEM *
 getitem (char *str, int type, char *sepnow)
 {
   int i, j;
