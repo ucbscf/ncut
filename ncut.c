@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <limits.h>
 #include <string.h>
+#include <getopt.h>
 #include <sys/types.h>
 
 #include "lf.h"
@@ -22,63 +23,54 @@ static char nummsg[] = "Error: numbers must be greater than zero.\n";
 static char *argv0;
 
 static struct ITEM *getitem (char *str, int type, char *sepnow);
-static char *listarg (char **argv, int *i);
+static char *listarg (int opt);
 static FILE *spool (FILE *in);
 
 int
 main (int argc, char **argv)
 {
-  int i, j, k, first, nf, type, nfiles, tflag = 0, Tflag = 0,
+  int opt, i, j, k, first, nf, type, nfiles, tflag = 0, Tflag = 0,
     pflag = 0, pass, inc, inc_all, strt;
   size_t bufsize = 0;
   ssize_t l;
   struct LINE *linehead = NULL, *linenow = NULL;
   struct ITEM *lineitem, *colitem;
-  int *argind;
+  char **files;
+  static char *stdinfile[] = { "-" };
+  static const struct option longopts[] = {
+    {"version", no_argument, NULL, 'V'},
+    {NULL, 0, NULL, 0}
+  };
   int reread = 0, status = 0;
-  char valid;
   char *sepnow = " ";
   char fsep = '\t';
   char *buf = NULL;
   FILE *fp;
 
   argv0 = argv[0];
-  i = inc_all = 1;
-  nfiles = 0;
-  if ((argind = malloc ((argc + 1) * sizeof (*argind))) == NULL)
+  inc_all = 1;
+  while ((opt = getopt_long (argc, argv, "s::t::b::pTi:l:c:f:V",
+			     longopts, NULL)) != -1)
     {
-      fprintf (stderr, "(%s)%s", argv0, memmsg);
-      exit (1);
-    }
-  while (i < argc)
-    {
-      if (argv[i][0] == '-')
-	goto doopt;
-      argind[nfiles++] = i;
-      i++;
-      continue;
-
-    doopt:
-      valid = 1;
-      if (argv[i][1] == 0)	/* signal stdin if - given without arg */
-	argind[nfiles++] = -1;
-      else if (argv[i][1] == 's')	/* output separator */
-	sepnow = argv[i] + 2;
-      else if (argv[i][1] == 'b')	/* buffer size: accepted but ignored */
-	;
-      else if (argv[i][1] == 't')
-	{			/* input separator (defaults to tab) */
-	  tflag = 1;
-	  if (argv[i][2])
-	    fsep = argv[i][2];
-	}
-      else if (argv[i][1] == 'p')	/* pass lines with no input sep to stdout */
-	pflag = 1;
-      else if (argv[i][1] == 'T')	/* keep tab chars in line */
-	Tflag = 1;
-      else if (strcmp (argv[i], "-V") == 0
-	       || strcmp (argv[i], "--version") == 0)
+      switch (opt)
 	{
+	case 's':		/* output separator */
+	  sepnow = optarg ? optarg : "";
+	  break;
+	case 'b':		/* buffer size: accepted but ignored */
+	  break;
+	case 't':		/* input separator (defaults to tab) */
+	  tflag = 1;
+	  if (optarg)
+	    fsep = optarg[0];
+	  break;
+	case 'p':		/* pass lines with no input sep to stdout */
+	  pflag = 1;
+	  break;
+	case 'T':		/* keep tab chars in line */
+	  Tflag = 1;
+	  break;
+	case 'V':
 	  printf ("ncut %s\n", VERSION);
 	  if (fflush (stdout) != 0)
 	    {
@@ -86,10 +78,8 @@ main (int argc, char **argv)
 	      exit (1);
 	    }
 	  exit (0);
-	}
-      else if (argv[i][1] == 'i')
-	{			/* increment for line requests */
-	  inc = atoi (argv[i] + 2);
+	case 'i':		/* increment for line requests */
+	  inc = atoi (optarg);
 	  if (inc <= 0)
 	    {
 	      fprintf (stderr, "(%s)increment must be positive\n", argv0);
@@ -104,30 +94,29 @@ main (int argc, char **argv)
 	    }
 	  else
 	    inc_all = inc;
-	}
-      else
-	{			/* process line, column and field requests */
+	  break;
+	case 'l':		/* line, column and field requests */
+	case 'c':
+	case 'f':
 	  if (linehead == NULL)
 	    {
 	      if ((linenow = linehead =
-		   (struct LINE *) calloc (1, (unsigned)
-					   sizeof (struct LINE))) == 0)
+		   (struct LINE *) calloc (1, sizeof (struct LINE))) == NULL)
 		{
-		  fprintf (stderr, "(%s)%s", argv[0], memmsg);
+		  fprintf (stderr, "(%s)%s", argv0, memmsg);
 		  exit (1);
 		}
-	      linenow->head = NULL;
 	    }
 
-	  if (argv[i][1] == 'l')
+	  if (opt == 'l')
 	    {
 	      if (linenow->head)
 		{
 		  if ((linenow = linenow->next =
-		       (struct LINE *) calloc (1, (unsigned)
-					       sizeof (struct LINE))) == 0)
+		       (struct LINE *) calloc (1, sizeof (struct LINE)))
+		      == NULL)
 		    {
-		      fprintf (stderr, "(%s)%s", argv[0], memmsg);
+		      fprintf (stderr, "(%s)%s", argv0, memmsg);
 		      exit (1);
 		    }
 		}
@@ -136,41 +125,31 @@ main (int argc, char **argv)
 		{		/* get to end of line requests */
 		  while (lineitem->next != NULL)
 		    lineitem = lineitem->next;
-		  lineitem->next =
-		    getitem (listarg (argv, &i), LIN, (char *) NULL);
+		  lineitem->next = getitem (listarg (opt), LIN, NULL);
 		}
 	      else		/* set up linked list */
-		linenow->itemhead =
-		  getitem (listarg (argv, &i), LIN, (char *) NULL);
+		linenow->itemhead = getitem (listarg (opt), LIN, NULL);
 	    }
-
-	  else if (argv[i][1] == 'c' || argv[i][1] == 'f')
+	  else
 	    {
-	      type = argv[i][1] == 'c' ? COLUMN : FIELD;
+	      type = opt == 'c' ? COLUMN : FIELD;
 	      colitem = linenow->head;
 	      if (colitem != NULL)
 		{
 		  while (colitem->next != NULL)
 		    colitem = colitem->next;
-		  colitem = colitem->next =
-		    getitem (listarg (argv, &i), type, sepnow);
+		  colitem->next = getitem (listarg (opt), type, sepnow);
 		}
 	      else
-		colitem = linenow->head =
-		  getitem (listarg (argv, &i), type, sepnow);
-	      colitem->type = type;
-	      colitem->sep = sepnow;
+		linenow->head = getitem (listarg (opt), type, sepnow);
 	    }
-	  else
-	    valid = 0;
+	  break;
+	default:		/* getopt_long has printed a message */
+	  if (optopt == 'i' || optopt == 'l' || optopt == 'c'
+	      || optopt == 'f')	/* missing argument */
+	    exit (1);
+	  status = 1;		/* unknown option: carry on without it */
 	}
-
-      if (!valid)
-	{
-	  fprintf (stderr, "(%s) %s unknown option.\n", argv[0], argv[i]);
-	  status = 1;
-	}
-      i++;
     }
 
 #ifdef DEBUG
@@ -244,19 +223,21 @@ main (int argc, char **argv)
       linenow = linenow->next;
     }
 
+  files = argv + optind;	/* getopt_long moves the files to the end */
+  nfiles = argc - optind;
   if (nfiles == 0)
-    {				/* signal stdin if no files given */
+    {				/* read stdin if no files given */
       nfiles = 1;
-      argind[0] = -1;
+      files = stdinfile;
     }
 
   for (i = 0; i < nfiles; i++)
     {
-      if (argind[i] == -1)
+      if (strcmp (files[i], "-") == 0)
 	fp = stdin;
-      else if ((fp = fopen (argv[argind[i]], "r")) == NULL)
+      else if ((fp = fopen (files[i], "r")) == NULL)
 	{
-	  fprintf (stderr, "(%s)can't open %s\n", argv[0], argv[argind[i]]);
+	  fprintf (stderr, "(%s)can't open %s\n", argv[0], files[i]);
 	  status = 1;
 	  continue;
 	}
@@ -460,19 +441,16 @@ spool (FILE *in)
   return (out);
 }
 
-/* return the list given with option argv[*i], or in the argument after it */
+/* return the list given with option opt, which must not be empty */
 static char *
-listarg (char **argv, int *i)
+listarg (int opt)
 {
-  char *opt = argv[*i];
-  char *list = opt[2] ? opt + 2 : argv[++*i];
-
-  if (list == NULL || *list == 0)
+  if (*optarg == 0)
     {
-      fprintf (stderr, "(%s)Error: -%c requires a list.\n", argv0, opt[1]);
+      fprintf (stderr, "(%s)Error: -%c requires a list.\n", argv0, opt);
       exit (1);
     }
-  return (list);
+  return (optarg);
 }
 
 static struct ITEM *

@@ -54,6 +54,19 @@ version=$(sed -n 's/^#define VERSION "\(.*\)"$/\1/p' "$(dirname "$0")/../ncut.c"
 check "version, short" "ncut $version\n" "$ncut" -V
 check "version, long" "ncut $version\n" "$ncut" --version
 
+echo 'dash file' > "$dir/-f1"
+check "end of options" 'dash file\n' sh -c 'cd "$2" && "$1" -- -f1' sh \
+  "$(realpath "$ncut")" "$dir"
+check "combined flags" 'b:\nplain\n' "$ncut" -pTt: -f2 "$dir/colon"
+check "separate arguments" '2\n5\n8\n' "$ncut" -l 2-9 -i 3 "$dir/ten"
+check "empty output separator" 'onetwo\n' "$ncut" -s -f1,2 "$dir/a"
+printf 'a b\tc d\n' > "$dir/tab"
+check "default input separator" 'c d\n' "$ncut" -t -f2 "$dir/tab"
+check "options after files" 'one\nfour\n' "$ncut" "$dir/a" -f1 "$dir/b"
+check "option order" 'one,two three\n' "$ncut" -s, -f1 -s' ' -f2 -f3 "$dir/a"
+check "standard input as -" 'one\nx\nfour\n' sh -c \
+  'echo x y | "$1" -f1 "$2" - "$3"' sh "$ncut" "$dir/a" "$dir/b"
+
 check "columns, many files" 'on\nfo\non\nfo\n' \
   "$ncut" -c1-2 "$dir/a" "$dir/b" "$dir/a" "$dir/b"
 check "no final newline, line" 'abc\nxyz\n' "$ncut" -l1-2 "$dir/nonl"
@@ -81,5 +94,7 @@ fails "zero" "$ncut" -c0 "$dir/ten"
 fails "missing file" "$ncut" "$dir/nonexistent"
 fails "directory" "$ncut" -c1 "$dir"
 fails "unknown option" "$ncut" -z "$dir/ten"
+fails "unknown long option" "$ncut" --bogus "$dir/ten"
+fails "missing increment" "$ncut" -l1- -i
 
 exit $fail
