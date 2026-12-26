@@ -1,7 +1,13 @@
 CFLAGS=-O
 
-all: ncut.o
-	cc -o ncut ncut.o
+all: ncut
 
-clean: 
-	rm ncut ncut.o
+ncut: ncut.o
+	$(CC) $(LDFLAGS) -o $@ ncut.o
+
+ncut.o: ncut.c lf.h
+
+clean:
+	rm -f ncut ncut.o
+
+.PHONY: all clean
