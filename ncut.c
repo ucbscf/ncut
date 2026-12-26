@@ -272,14 +272,14 @@ main (int argc, char **argv)
 		    {
 		      if (colitem->type == COLUMN)
 			{
-			  for (i =
-			       colitem->start - 1; i < colitem->finish; i++)
+			  for (j =
+			       colitem->start - 1; j < colitem->finish; j++)
 			    {
-			      if (i > l)
+			      if (j >= l)
 				break;
-			      if (buf[i] == '\n')
+			      if (buf[j] == '\n')
 				break;
-			      printf ("%c", buf[i]);
+			      printf ("%c", buf[j]);
 			    }
 			  if (colitem->sep != 0)
 			    /* don't print the separator at the end of a line */
