@@ -182,6 +182,16 @@ main (int argc, char **argv)
     }
 #endif
 
+  if (linehead == NULL)		/* no requests: print every line */
+    {
+      linehead = (struct LINE *) calloc (1, sizeof (struct LINE));
+      if (linehead == NULL)
+	{
+	  fprintf (stderr, "(%s)%s", argv0, memmsg);
+	  exit (1);
+	}
+    }
+
   linenow = linehead;		/* check for valid requests */
   while (linenow != NULL)
     {
