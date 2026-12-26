@@ -330,22 +330,22 @@ main (int argc, char **argv)
 			    }
 			  else
 			    {	/* default - fields sep. by white space */
-			      for (j = 0; isspace (buf[j]) && j < l; j++);
+			      for (j = 0; isspace ((unsigned char) buf[j]) && j < l; j++);
 			      while (nf < colitem->start && j < l)
 				{
-				  while (!isspace (buf[j++]));
-				  for (; isspace (buf[j]) && j < l; j++);
+				  while (!isspace ((unsigned char) buf[j++]));
+				  for (; isspace ((unsigned char) buf[j]) && j < l; j++);
 				  nf++;
 				}
 			      while (nf <= colitem->finish && j < l)
 				{
-				  while (!isspace (buf[j]))
+				  while (!isspace ((unsigned char) buf[j]))
 				    printf ("%c", buf[j++]);
 				  if (colitem->sep != 0)
 				    if ((nf < colitem->finish
 					 && j < l - 1) || colitem->next)
 				      printf ("%s", colitem->sep);
-				  while (isspace (buf[j]))
+				  while (isspace ((unsigned char) buf[j]))
 				    j++;
 				  nf++;
 				}
@@ -431,7 +431,7 @@ getitem (char *str, int type, char *sepnow)
   if (type != LIN)
     newitem->sep = sepnow;
 
-  while (isdigit (str[i]))
+  while (isdigit ((unsigned char) str[i]))
     i++;			/* advance to end of first number */
 
   if (str[i] == ' ' || str[i] == 0)
@@ -458,9 +458,9 @@ getitem (char *str, int type, char *sepnow)
       schar = str[i];
       if (schar == 0 || schar == ',')	/* n- type request */
 	newitem->finish = INT_MAX;
-      else if (isdigit (str[i]))
+      else if (isdigit ((unsigned char) str[i]))
 	{			/* n-m type request */
-	  while (isdigit (str[i]))
+	  while (isdigit ((unsigned char) str[i]))
 	    i++;
 	  schar = str[i];
 	  str[i] = 0;
