@@ -21,6 +21,7 @@ static char *argv0;
 
 static struct ITEM *getitem (char *str, int type, char *sepnow);
 static char *listarg (char **argv, int *i);
+static FILE *spool (FILE *in);
 
 int
 main (int argc, char **argv)
@@ -32,6 +33,7 @@ main (int argc, char **argv)
   struct LINE *linehead = NULL, *linenow = NULL;
   struct ITEM *lineitem, *colitem;
   int *argind;
+  int reread = 0;
   char valid;
   char *sepnow = " ";
   char fsep = '\t';
@@ -193,10 +195,16 @@ main (int argc, char **argv)
 	    }
 	  lineitem->sep = NULL;
 	  if (lineitem->next != NULL)	/* mark cases that don't need rewind */
-	    if (lineitem->next->start > lineitem->finish)
-	      lineitem->sep = (char *) 1;
+	    {
+	      if (lineitem->next->start > lineitem->finish)
+		lineitem->sep = (char *) 1;
+	      else
+		reread = 1;
+	    }
 	  lineitem = lineitem->next;
 	}
+      if (linenow->next != NULL)
+	reread = 1;
       colitem = linenow->head;
       while (colitem != NULL)
 	{
@@ -225,6 +233,8 @@ main (int argc, char **argv)
 	  fprintf (stderr, "(%s)can't open %s\n", argv[0], argv[argind[i]]);
 	  continue;
 	}
+      if (reread && fseek (fp, 0L, SEEK_CUR) != 0)
+	fp = spool (fp);	/* can't rewind a pipe */
       linenow = linehead;
       k = 0;			/* k is the current line number */
       while (linenow != NULL)
@@ -383,9 +393,34 @@ main (int argc, char **argv)
 	      k = 0;
 	    }
 	}			/* end of linenow loop */
-      fclose (fp);
+      if (fp != stdin)
+	fclose (fp);
     }				/* end of i (nfiles) loop */
   exit (0);
+}
+
+/* copy an unseekable stream to a temporary file so that it can be reread */
+static FILE *
+spool (FILE *in)
+{
+  char block[BUFSIZ];
+  size_t n;
+  FILE *out = tmpfile ();
+
+  if (out != NULL)
+    while ((n = fread (block, 1, sizeof (block), in)) > 0)
+      if (fwrite (block, 1, n, out) != n)
+	break;
+  if (out == NULL || ferror (in) || ferror (out) || fflush (out) != 0)
+    {
+      fprintf (stderr, "(%s)Error: can't make temporary copy of input.\n",
+	       argv0);
+      exit (1);
+    }
+  if (in != stdin)
+    fclose (in);
+  rewind (out);
+  return (out);
 }
 
 /* return the list given with option argv[*i], or in the argument after it */
