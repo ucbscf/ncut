@@ -9,6 +9,8 @@
 
 #include "lf.h"
 
+#define VERSION "1.2"
+
 #define COLUMN  1
 #define FIELD   2
 #define LIN     3
@@ -74,6 +76,17 @@ main (int argc, char **argv)
 	pflag = 1;
       else if (argv[i][1] == 'T')	/* keep tab chars in line */
 	Tflag = 1;
+      else if (strcmp (argv[i], "-V") == 0
+	       || strcmp (argv[i], "--version") == 0)
+	{
+	  printf ("ncut %s\n", VERSION);
+	  if (fflush (stdout) != 0)
+	    {
+	      fprintf (stderr, "(%s)Error: can't write output.\n", argv0);
+	      exit (1);
+	    }
+	  exit (0);
+	}
       else if (argv[i][1] == 'i')
 	{			/* increment for line requests */
 	  inc = atoi (argv[i] + 2);

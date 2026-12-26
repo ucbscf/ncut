@@ -50,6 +50,10 @@ check "pass through" 'b\nplain\n' "$ncut" -p -t: -f2 "$dir/colon"
 check "increment" '1\n4\n7\n10\n' "$ncut" -l1- -i3 "$dir/ten"
 check "no requests" 'one two three\n' "$ncut" "$dir/a"
 
+version=$(sed -n 's/^#define VERSION "\(.*\)"$/\1/p' "$(dirname "$0")/../ncut.c")
+check "version, short" "ncut $version\n" "$ncut" -V
+check "version, long" "ncut $version\n" "$ncut" --version
+
 check "columns, many files" 'on\nfo\non\nfo\n' \
   "$ncut" -c1-2 "$dir/a" "$dir/b" "$dir/a" "$dir/b"
 check "no final newline, line" 'abc\nxyz\n' "$ncut" -l1-2 "$dir/nonl"

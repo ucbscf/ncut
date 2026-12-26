@@ -45,6 +45,7 @@ OPTIONS
  **−T**             | When an input field separator is given with the -t option, by default **ncut** will not print the field separator along with the selected text. The -T option tells **ncut** to include the field separator in the output.
  **−p**             | When given with the **−t** option, pass through lines which do not contain the input field separator to standard output unchanged. (Note: to reproduce the behavior of the UNIX command cut, use ncut -p -t )   |
  **−b***num*        | accepted for compatibility but ignored; the line buffer is sized automatically. |
+ **−V**, **-\-version** | print the version number and exit. |
 
 EXAMPLES
 --------
