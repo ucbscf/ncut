@@ -22,7 +22,7 @@ int
 main (int argc, char **argv)
 {
   int i, j, k, l, nf, type, nfiles, tflag = 0, Tflag = 0,
-    pflag, pass, inc, inc_all, strt;
+    pflag = 0, pass, inc, inc_all, strt;
   int bufsize;
   struct LINE *linehead = NULL, *linenow = NULL;
   struct ITEM *lineitem, *colitem;
