@@ -26,7 +26,7 @@ static FILE *spool (FILE *in);
 int
 main (int argc, char **argv)
 {
-  int i, j, k, nf, type, nfiles, tflag = 0, Tflag = 0,
+  int i, j, k, first, nf, type, nfiles, tflag = 0, Tflag = 0,
     pflag = 0, pass, inc, inc_all, strt;
   size_t bufsize = 0;
   ssize_t l;
@@ -286,19 +286,14 @@ main (int argc, char **argv)
 		    {
 		      if (colitem->type == COLUMN)
 			{
-			  for (j =
-			       colitem->start - 1; j < colitem->finish; j++)
-			    {
-			      if (j >= l)
-				break;
-			      if (buf[j] == '\n')
-				break;
-			      printf ("%c", buf[j]);
-			    }
+			  j = colitem->finish < l - 1 ? colitem->finish : l - 1;
+			  if (j >= colitem->start)
+			    fwrite (buf + colitem->start - 1, 1,
+				    j - colitem->start + 1, stdout);
 			  if (colitem->sep != 0)
 			    /* don't print the separator at the end of a line */
 			    if (colitem->next)
-			      printf ("%s", colitem->sep);
+			      fputs (colitem->sep, stdout);
 			}
 		      else if (colitem->type == FIELD)
 			{
@@ -326,14 +321,16 @@ main (int argc, char **argv)
 				    }
 				  while (nf <= colitem->finish && j < l)
 				    {
+				      first = j;
 				      while (buf[j] != fsep && j < l - 1)
-					printf ("%c", buf[j++]);
+					j++;
+				      fwrite (buf + first, 1, j - first, stdout);
 				      if (Tflag && buf[j] == fsep)
-					printf ("%c", fsep);
+					putchar (fsep);
 				      if (colitem->sep != 0)
 					if ((nf < colitem->finish
 					     && j < l - 1) || colitem->next)
-					  printf ("%s", colitem->sep);
+					  fputs (colitem->sep, stdout);
 				      j++;
 				      nf++;
 				    }
@@ -350,12 +347,14 @@ main (int argc, char **argv)
 				}
 			      while (nf <= colitem->finish && j < l)
 				{
+				  first = j;
 				  while (!isspace ((unsigned char) buf[j]))
-				    printf ("%c", buf[j++]);
+				    j++;
+				  fwrite (buf + first, 1, j - first, stdout);
 				  if (colitem->sep != 0)
 				    if ((nf < colitem->finish
 					 && j < l - 1) || colitem->next)
-				      printf ("%s", colitem->sep);
+				      fputs (colitem->sep, stdout);
 				  while (j < l && isspace ((unsigned char) buf[j]))
 				    j++;
 				  nf++;
@@ -364,7 +363,7 @@ main (int argc, char **argv)
 			}
 		      colitem = colitem->next;
 		    }
-		  printf ("\n");
+		  putchar ('\n');
 		}		/* end of processing for this line */
 	      if (lineitem == NULL)
 		continue;
