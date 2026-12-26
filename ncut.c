@@ -27,7 +27,7 @@ main (int argc, char **argv)
   int bufsize;
   struct LINE *linehead = NULL, *linenow = NULL;
   struct ITEM *lineitem, *colitem;
-  int argind[256];
+  int *argind;
   char valid;
   char *sepnow = " ";
   char fsep = '\t';
@@ -38,6 +38,11 @@ main (int argc, char **argv)
   i = inc_all = 1;
   bufsize = 2048;
   nfiles = 0;
+  if ((argind = malloc ((argc + 1) * sizeof (*argind))) == NULL)
+    {
+      fprintf (stderr, "(%s)%s", argv0, memmsg);
+      exit (1);
+    }
   while (i < argc)
     {
       if (argv[i][0] == '-')
