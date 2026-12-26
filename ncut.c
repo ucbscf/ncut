@@ -33,7 +33,7 @@ main (int argc, char **argv)
   struct LINE *linehead = NULL, *linenow = NULL;
   struct ITEM *lineitem, *colitem;
   int *argind;
-  int reread = 0;
+  int reread = 0, status = 0;
   char valid;
   char *sepnow = " ";
   char fsep = '\t';
@@ -153,7 +153,10 @@ main (int argc, char **argv)
 	}
 
       if (!valid)
-	fprintf (stderr, "(%s) %s unknown option.\n", argv[0], argv[i]);
+	{
+	  fprintf (stderr, "(%s) %s unknown option.\n", argv[0], argv[i]);
+	  status = 1;
+	}
       i++;
     }
 
@@ -241,6 +244,7 @@ main (int argc, char **argv)
       else if ((fp = fopen (argv[argind[i]], "r")) == NULL)
 	{
 	  fprintf (stderr, "(%s)can't open %s\n", argv[0], argv[argind[i]]);
+	  status = 1;
 	  continue;
 	}
       if (reread && fseek (fp, 0L, SEEK_CUR) != 0)
@@ -383,6 +387,12 @@ main (int argc, char **argv)
 	      if (lineitem == NULL)
 		break;
 	    }			/* end of fgets loop */
+	  if (l < 0 && !feof (fp))
+	    {
+	      fprintf (stderr, "(%s)Error: can't read input.\n", argv0);
+	      status = 1;
+	      break;
+	    }
 	  /* end of file was reached before the end of the current request.
 	     requests that don't need a rewind are past the end too; start
 	     over for the first one that does */
@@ -406,7 +416,12 @@ main (int argc, char **argv)
       if (fp != stdin)
 	fclose (fp);
     }				/* end of i (nfiles) loop */
-  exit (0);
+  if (fflush (stdout) != 0 || ferror (stdout))
+    {
+      fprintf (stderr, "(%s)Error: can't write output.\n", argv0);
+      status = 1;
+    }
+  exit (status);
 }
 
 /* copy an unseekable stream to a temporary file so that it can be reread */
@@ -483,7 +498,7 @@ getitem (char *str, int type, char *sepnow)
       if (newitem->start <= 0)
 	{
 	  fprintf (stderr, "(%s)%s", argv0, nummsg);
-	  exit (0);
+	  exit (1);
 	}
     }
 
@@ -494,7 +509,7 @@ getitem (char *str, int type, char *sepnow)
       if (newitem->start <= 0)
 	{
 	  fprintf (stderr, "(%s)%s", argv0, nummsg);
-	  exit (0);
+	  exit (1);
 	}
       j = i;			/* find what's next */
       schar = str[i];
@@ -515,7 +530,7 @@ getitem (char *str, int type, char *sepnow)
       else
 	{
 	  fprintf (stderr, "(%s)Error: illegal range list.\n", argv0);
-	  exit (0);
+	  exit (1);
 	}
 
     }
@@ -527,7 +542,7 @@ getitem (char *str, int type, char *sepnow)
       if (newitem->start <= 0)
 	{
 	  fprintf (stderr, "(%s)%s", argv0, nummsg);
-	  exit (0);
+	  exit (1);
 	}
       newitem->next = getitem (str + ++i, type, sepnow);
     }
