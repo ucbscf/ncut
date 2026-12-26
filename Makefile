@@ -7,7 +7,10 @@ ncut: ncut.o
 
 ncut.o: ncut.c lf.h
 
+test: ncut
+	tests/run.sh ./ncut
+
 clean:
 	rm -f ncut ncut.o
 
-.PHONY: all clean
+.PHONY: all test clean
