@@ -237,6 +237,7 @@ main (int argc, char **argv)
 	    }
 	  else
 	    inc = inc_all;
+	nextline:
 	  while ((l = getline (&buf, &bufsize, fp)) > 0)
 	    {
 	      /* make sure every line ends in a newline, overwriting the null
@@ -345,7 +346,7 @@ main (int argc, char **argv)
 		continue;
 	      if (k >= lineitem->finish)
 		{		/* past the current line request */
-		  if (!lineitem->sep)
+		  if (!lineitem->sep && lineitem->next)
 		    {
 		      rewind (fp);
 		      k = 0;
@@ -362,15 +363,25 @@ main (int argc, char **argv)
 	      if (lineitem == NULL)
 		break;
 	    }			/* end of fgets loop */
-	  /* if an n- line request was given, or a request with no line range, 
-	     need to rewind.  can't recognize this case until we've finished the 
-	     whole file, so it can't be incorporated into previous rewind check */
-	  if (!lineitem || (lineitem && lineitem->finish == INT_MAX))
+	  /* end of file was reached before the end of the current request.
+	     requests that don't need a rewind are past the end too; start
+	     over for the first one that does */
+	  while (lineitem != NULL && lineitem->sep)
+	    lineitem = lineitem->next;
+	  if (lineitem != NULL && (lineitem = lineitem->next) != NULL)
+	    {
+	      strt = lineitem->start;
+	      inc = lineitem->inc ? lineitem->inc : inc_all;
+	      rewind (fp);
+	      k = 0;
+	      goto nextline;
+	    }
+	  linenow = linenow->next;
+	  if (linenow != NULL)
 	    {
 	      rewind (fp);
 	      k = 0;
 	    }
-	  linenow = linenow->next;
 	}			/* end of linenow loop */
       fclose (fp);
     }				/* end of i (nfiles) loop */
